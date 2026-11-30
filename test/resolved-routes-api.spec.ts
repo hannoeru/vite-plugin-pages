@@ -90,6 +90,8 @@ describe('getResolvedRoutes', () => {
       logLevel: 'silent',
       plugins: [reader, pages],
     }, 'serve')).rejects.toThrow('search failed')
-    expect(readerError).toEqual(new Error('search failed'))
+    // Vite 8.4+ tags hook errors with `plugin` and `hook`, so match the message, not the whole object.
+    expect(readerError).toBeInstanceOf(Error)
+    expect(readerError).toHaveProperty('message', 'search failed')
   })
 })
