@@ -12,6 +12,18 @@ updates:
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
+      - dependency-name: solid-js
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@solidjs/router'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: '@solidjs/web'
+        update-types:
+          - version-update:semver-major
+      - dependency-name: vite-plugin-solid
+        update-types:
+          - version-update:semver-major
     groups:
       production-dependencies:
         dependency-type: production
