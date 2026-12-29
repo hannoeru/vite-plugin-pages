@@ -1,10 +1,12 @@
 // Pre-render the app into static HTML.
 // run `yarn generate` and then `dist/static` can be served as a static site.
 
+import type { EntryServerModule, SsrManifestModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import fg from 'fast-glob'
+import { importDistModule } from './dist-modules'
 
 const toAbsolute = (p: string) => path.resolve(__dirname, p)
 function ensureDirExist(filePath: string) {
@@ -23,12 +25,10 @@ export async function build() {
   //     middlewareMode: true,
   //   },
   // }))
-  // @ts-expect-error dist file
-  const manifest = await import('./dist/static/ssr-manifest.json')
+  const manifest = await importDistModule<SsrManifestModule>('./dist/static/ssr-manifest.json')
   const template = fs.readFileSync(toAbsolute('dist/static/index.html'), 'utf-8')
 
-  // @ts-expect-error dist file
-  const { render } = await import('./dist/server/entry-server.js')
+  const { render } = await importDistModule<EntryServerModule>('./dist/server/entry-server.js')
 
   // determine routes to pre-render from src/pages
   const files = await fg('**/*.{vue,md}', {
@@ -45,7 +45,6 @@ export async function build() {
         : `/${name}`
     })
 
-  // eslint-disable-next-line no-console
   console.log(routesToPrerender)
 
   // pre-render each route...
@@ -63,7 +62,6 @@ export async function build() {
       : url}.html`
     ensureDirExist(filePath)
     fs.writeFileSync(toAbsolute(filePath), html)
-    // eslint-disable-next-line no-console
     console.log('pre-rendered:', filePath)
   }
 

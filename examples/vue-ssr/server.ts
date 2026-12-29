@@ -1,8 +1,10 @@
 import type { ViteDevServer } from 'vite'
+import type { EntryServerModule, SsrManifestModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import express from 'express'
+import { importDistModule } from './dist-modules'
 
 const isTest = process.env.NODE_ENV === 'test' || !!process.env.VITE_TEST_BUILD
 
@@ -17,13 +19,12 @@ async function createServer(
     : ''
 
   const manifest = isProd
-    // @ts-expect-error dist file
-    ? await import('./dist/client/ssr-manifest.json')
+    ? await importDistModule<SsrManifestModule>('./dist/client/ssr-manifest.json')
     : {}
 
   const app = express()
 
-  let vite: ViteDevServer
+  let vite: ViteDevServer | undefined
   if (!isProd) {
     vite = await import('vite').then(i => i.createServer({
       root,
@@ -50,6 +51,8 @@ async function createServer(
 
       let template, render
       if (!isProd) {
+        if (!vite)
+          throw new Error('Vite server is not available')
         // always read fresh template in dev
         template = fs.readFileSync(resolve('index.html'), 'utf-8')
         template = await vite.transformIndexHtml(url, template)
@@ -57,8 +60,7 @@ async function createServer(
       }
       else {
         template = indexProd
-        // @ts-expect-error dist file
-        render = await import('./dist/server/entry-server.js').then(i => i.render)
+        render = await importDistModule<EntryServerModule>('./dist/server/entry-server.js').then(i => i.render)
       }
 
       const [appHtml, preloadLinks] = await render(url, manifest)
@@ -70,21 +72,18 @@ async function createServer(
       res.status(200).set({ 'Content-Type': 'text/html' }).end(html)
     }
     catch (e: any) {
-      vite.ssrFixStacktrace(e)
-      // eslint-disable-next-line no-console
+      vite?.ssrFixStacktrace(e)
       console.log(e.stack)
       res.status(500).end(e.stack)
     }
   })
 
-  // @ts-expect-error used before assign
   return { app, vite }
 }
 
 if (!isTest) {
   createServer().then(({ app }) =>
     app.listen(3000, () => {
-      // eslint-disable-next-line no-console
       console.log('🚀  Server listening on http://localhost:3000')
     }),
   )
