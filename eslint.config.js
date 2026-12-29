@@ -3,13 +3,11 @@ import antfu from '@antfu/eslint-config'
 export default antfu(
   {},
   {
-    // Example apps print generated routes and server status while developing.
-    files: ['examples/**'],
-    linterOptions: {
-      noInlineConfig: true,
-    },
+    files: ['examples/**/*.?([cm])[jt]s?(x)', 'examples/**/*.vue'],
     rules: {
+      'eslint-comments/require-description': 'error',
       'no-console': 'off',
+      'vue/comment-directive': 'off',
     },
   },
 )

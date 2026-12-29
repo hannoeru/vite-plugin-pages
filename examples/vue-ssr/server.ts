@@ -1,9 +1,8 @@
-import type { EntryServerModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import express from 'express'
-import { importDistModule, loadSsrManifest } from './dist-modules'
+import { importServerEntry, loadSsrManifest } from './dist-modules'
 
 const isTest = process.env.NODE_ENV === 'test' || !!process.env.VITE_TEST_BUILD
 
@@ -58,7 +57,7 @@ async function createServer(
       }
       else {
         template = indexProd
-        render = await importDistModule<EntryServerModule>('./dist/server/entry-server.js').then(i => i.render)
+        render = await importServerEntry().then(i => i.render)
       }
 
       const [appHtml, preloadLinks] = await render(url, manifest)

@@ -1,12 +1,11 @@
 // Pre-render the app into static HTML.
 // run `yarn generate` and then `dist/static` can be served as a static site.
 
-import type { EntryServerModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import fg from 'fast-glob'
-import { importDistModule, loadSsrManifest } from './dist-modules'
+import { importServerEntry, loadSsrManifest } from './dist-modules'
 
 const toAbsolute = (p: string) => path.resolve(import.meta.dirname, p)
 function ensureDirExist(filePath: string) {
@@ -28,7 +27,7 @@ export async function build() {
   const manifest = loadSsrManifest(toAbsolute('dist/static/.vite/ssr-manifest.json'))
   const template = fs.readFileSync(toAbsolute('dist/static/index.html'), 'utf-8')
 
-  const { render } = await importDistModule<EntryServerModule>('./dist/server/entry-server.js')
+  const { render } = await importServerEntry()
 
   // determine routes to pre-render from src/pages
   const files = await fg('**/*.{vue,md}', {

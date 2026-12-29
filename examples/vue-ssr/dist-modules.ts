@@ -8,6 +8,7 @@ export function loadSsrManifest(filePath: string): Record<string, string[]> {
   return JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, string[]>
 }
 
-export async function importDistModule<T>(specifier: string): Promise<T> {
-  return await import(specifier) as T
+export async function importServerEntry(): Promise<EntryServerModule> {
+  const entry = './dist/server/entry-server.js'
+  return await import(entry)
 }
