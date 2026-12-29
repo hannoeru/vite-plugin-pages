@@ -8,8 +8,7 @@
     "strict": true,
     "strictNullChecks": true,
     "noUnusedParameters": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true
+    "esModuleInterop": true
   },
   "include": [
     "src/**/*",

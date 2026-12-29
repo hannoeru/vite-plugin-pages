@@ -1,7 +1,9 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["vitest/globals"]
+    "jsx": "preserve",
+    "types": ["vitest/globals"],
+    "skipLibCheck": true
   },
   "include": ["**/*"]
 }
