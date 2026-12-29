@@ -1,3 +1,4 @@
+import type { RouteDefinition } from '@solidjs/router'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -31,7 +32,7 @@ function reactPages(routes: any[], path: string) {
 }
 
 function solidPages(routes: any[], path: string) {
-  return getRouteMatches(createBranches(routes), path)?.map(match => match.route.key.component)
+  return getRouteMatches(createBranches(routes), path)?.map(match => (match.route.key as RouteDefinition).component)
 }
 
 function vueRouter(routes: any[]) {

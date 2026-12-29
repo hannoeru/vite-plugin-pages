@@ -1,4 +1,4 @@
-import type { DevEnvironment, HotUpdateOptions, Plugin, ServerOptions } from 'vite'
+import type { DevEnvironment, HotPayload, HotUpdateOptions, Plugin, ServerOptions } from 'vite'
 import type { PageResolver } from '../src/types'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -280,7 +280,7 @@ describe('pages plugin', () => {
     }
   })
 
-  it.each([false, true, 'reject'])('processes a fresh dispatch with the same tuple after %s', async (outcome) => {
+  it.each<boolean | 'reject'>([false, true, 'reject'])('processes a fresh dispatch with the same tuple after %s', async (outcome) => {
     const { server, environments, dispatch } = await createHotUpdateFixture()
     const handleFileChange = vi.spyOn(PageContext.prototype, 'handleFileChange')
     if (outcome === 'reject')
@@ -429,7 +429,7 @@ describe('pages plugin', () => {
     for (const [index, environment] of environments.entries()) {
       const skipped = mode === `skip-${environment.name}` || mode === 'skip-all'
       expect(invalidations[index]).toHaveBeenCalledTimes(skipped ? 0 : 1)
-      const reloads = sends[index].mock.calls.filter(([payload]) => typeof payload !== 'string' && payload.type === 'full-reload')
+      const reloads = sends[index].mock.calls.filter(([payload]: [string | HotPayload, ...unknown[]]) => typeof payload !== 'string' && payload.type === 'full-reload')
       expect(reloads).toHaveLength(skipped ? 0 : 1)
       const result = await environment.transformRequest('~pages')
       expect(result?.code).toContain(`"route":"${skipped ? 'home' : 'revised'}"`)
