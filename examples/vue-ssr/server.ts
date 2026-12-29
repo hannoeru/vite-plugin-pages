@@ -1,4 +1,3 @@
-import type { ViteDevServer } from 'vite'
 import type { EntryServerModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,27 +11,28 @@ async function createServer(
   root = process.cwd(),
   isProd = process.env.NODE_ENV === 'production',
 ) {
-  const resolve = (p: string) => path.resolve(__dirname, p)
+  const resolve = (p: string) => path.resolve(import.meta.dirname, p)
 
   const indexProd = isProd
     ? fs.readFileSync(resolve('dist/client/index.html'), 'utf-8')
     : ''
 
   const manifest = isProd
-    ? loadSsrManifest(resolve('dist/client/ssr-manifest.json'))
+    ? loadSsrManifest(resolve('dist/client/.vite/ssr-manifest.json'))
     : {}
 
   const app = express()
 
-  let vite: ViteDevServer | undefined
-  if (!isProd) {
-    vite = await import('vite').then(i => i.createServer({
-      root,
-      logLevel: isTest ? 'error' : 'info',
-      server: {
-        middlewareMode: true,
-      },
-    }))
+  const vite = isProd
+    ? undefined
+    : await import('vite').then(i => i.createServer({
+        root,
+        logLevel: isTest ? 'error' : 'info',
+        server: {
+          middlewareMode: true,
+        },
+      }))
+  if (vite) {
     // use vite's connect instance as middleware
     app.use(vite.middlewares)
   }
@@ -45,14 +45,12 @@ async function createServer(
     )
   }
 
-  app.use('*', async (req, res) => {
+  app.use(async (req, res) => {
     try {
       const url = req.originalUrl
 
       let template, render
-      if (!isProd) {
-        if (!vite)
-          throw new Error('Vite server is not available')
+      if (vite) {
         // always read fresh template in dev
         template = fs.readFileSync(resolve('index.html'), 'utf-8')
         template = await vite.transformIndexHtml(url, template)

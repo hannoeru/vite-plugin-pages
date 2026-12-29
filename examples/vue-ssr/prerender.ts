@@ -8,7 +8,7 @@ import process from 'node:process'
 import fg from 'fast-glob'
 import { importDistModule, loadSsrManifest } from './dist-modules'
 
-const toAbsolute = (p: string) => path.resolve(__dirname, p)
+const toAbsolute = (p: string) => path.resolve(import.meta.dirname, p)
 function ensureDirExist(filePath: string) {
   const dirname = path.dirname(filePath)
   if (fs.existsSync(dirname))
@@ -25,7 +25,7 @@ export async function build() {
   //     middlewareMode: true,
   //   },
   // }))
-  const manifest = loadSsrManifest(toAbsolute('dist/static/ssr-manifest.json'))
+  const manifest = loadSsrManifest(toAbsolute('dist/static/.vite/ssr-manifest.json'))
   const template = fs.readFileSync(toAbsolute('dist/static/index.html'), 'utf-8')
 
   const { render } = await importDistModule<EntryServerModule>('./dist/server/entry-server.js')
@@ -68,7 +68,7 @@ export async function build() {
   // close vite dev server
   // await vite.close()
   // done, delete ssr manifest
-  fs.unlinkSync(toAbsolute('dist/static/ssr-manifest.json'))
+  fs.unlinkSync(toAbsolute('dist/static/.vite/ssr-manifest.json'))
 }
 
 build()
