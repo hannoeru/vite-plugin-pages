@@ -1,4 +1,4 @@
-import type { PageOptions } from '../src'
+import type { UserOptions } from '../src'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -21,7 +21,7 @@ function createProject(files: Record<string, string>) {
   return base
 }
 
-async function getRoutes(files: Record<string, string>, options: Partial<PageOptions> = {}) {
+async function getRoutes(files: Record<string, string>, options: UserOptions = {}) {
   const root = createProject(files)
   const ctx = new PageContext({ dirs: 'src/pages', ...options }, root)
   await ctx.searchGlob()
