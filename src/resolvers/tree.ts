@@ -36,8 +36,6 @@ export function buildDirectoryRouteTree<T extends RawRouteRecord>(
   pages: PageRoute[],
   createSegment: (input: {
     page: PageRoute
-    pathNodes: string[]
-    index: number
     rawRoute: string
     isLeaf: boolean
     node: string
@@ -60,8 +58,6 @@ export function buildDirectoryRouteTree<T extends RawRouteRecord>(
 
       parentRoutes.push(createSegment({
         page,
-        pathNodes,
-        index: i,
         rawRoute,
         isLeaf: i === pathNodes.length - 1,
         node: pathNodes[i],
@@ -90,22 +86,22 @@ export function prepareRouteTree<T extends RawRouteRecord>(
   routes: T[],
   extendRoute: ResolvedOptions['extendRoute'],
   hooks: {
-    beforeChildren?: (route: T, parent: T | undefined) => void
-    afterChildren?: (route: T, parent: T | undefined) => void
+    beforeChildren?: (route: T) => void
+    afterChildren?: (route: T) => void
   } = {},
   parent?: T,
 ): T[] {
   for (const route of routes) {
+    hooks.beforeChildren?.(route)
+
     if (parent)
       route.path = route.path?.replace(/^\//, '')
-
-    hooks.beforeChildren?.(route, parent)
 
     if (route.children)
       route.children = prepareRouteTree(route.children as T[], extendRoute, hooks, route)
 
-    hooks.afterChildren?.(route, parent)
-    delete (route as { rawRoute?: string }).rawRoute
+    delete route.rawRoute
+    hooks.afterChildren?.(route)
     Object.assign(route, extendRoute?.(route, parent) || {})
   }
 

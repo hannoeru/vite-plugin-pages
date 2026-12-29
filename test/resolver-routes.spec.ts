@@ -1,3 +1,4 @@
+import type { RouteDefinition } from '@solidjs/router'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -39,7 +40,7 @@ function matchedPages(resolver: 'vue' | 'react' | 'solid', routes: any[], path: 
     return matchRoutes(routes, path)?.map(match => match.route.element).filter(Boolean)
 
   if (resolver === 'solid')
-    return getRouteMatches(createBranches(routes), path)?.map(match => match.route.key.component).filter(Boolean)
+    return getRouteMatches(createBranches(routes), path)?.map(match => (match.route.key as RouteDefinition).component).filter(Boolean)
 
   const toRecords = (records: any[]): any[] => records.map(record => ({
     ...record,
@@ -93,6 +94,25 @@ describe.each(['vue', 'react', 'solid'] as const)('%s shared route tree', (resol
     expect(matchedPages(resolver, routes, '/docs/guide')).toEqual([
       `/src/pages/docs.${extension}`,
       `/src/pages/docs/guide.${extension}`,
+    ])
+  })
+
+  it('keeps an index page that has a child page at the layout path', async () => {
+    const routes = await getRoutes(pageFiles(resolver, ['docs', 'docs/index', 'docs/index/guide']), resolver)
+
+    expect(matchedPages(resolver, routes, '/docs')).toEqual([
+      `/src/pages/docs.${extension}`,
+      `/src/pages/docs/index.${extension}`,
+    ])
+  })
+
+  it('renders the catch-all page of an index page at the layout path', async () => {
+    const routes = await getRoutes(pageFiles(resolver, ['docs', 'docs/index', 'docs/index/[...all]']), resolver)
+
+    expect(matchedPages(resolver, routes, '/docs')).toEqual([
+      `/src/pages/docs.${extension}`,
+      `/src/pages/docs/index.${extension}`,
+      `/src/pages/docs/index/[...all].${extension}`,
     ])
   })
 
