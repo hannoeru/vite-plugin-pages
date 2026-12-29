@@ -1,8 +1,8 @@
-import type { ViteDevServer } from 'vite'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import express from 'express'
+import { importServerEntry, loadSsrManifest } from './dist-modules'
 
 const isTest = process.env.NODE_ENV === 'test' || !!process.env.VITE_TEST_BUILD
 
@@ -10,28 +10,28 @@ async function createServer(
   root = process.cwd(),
   isProd = process.env.NODE_ENV === 'production',
 ) {
-  const resolve = (p: string) => path.resolve(__dirname, p)
+  const resolve = (p: string) => path.resolve(import.meta.dirname, p)
 
   const indexProd = isProd
     ? fs.readFileSync(resolve('dist/client/index.html'), 'utf-8')
     : ''
 
   const manifest = isProd
-    // @ts-expect-error dist file
-    ? await import('./dist/client/ssr-manifest.json')
+    ? loadSsrManifest(resolve('dist/client/.vite/ssr-manifest.json'))
     : {}
 
   const app = express()
 
-  let vite: ViteDevServer
-  if (!isProd) {
-    vite = await import('vite').then(i => i.createServer({
-      root,
-      logLevel: isTest ? 'error' : 'info',
-      server: {
-        middlewareMode: true,
-      },
-    }))
+  const vite = isProd
+    ? undefined
+    : await import('vite').then(i => i.createServer({
+        root,
+        logLevel: isTest ? 'error' : 'info',
+        server: {
+          middlewareMode: true,
+        },
+      }))
+  if (vite) {
     // use vite's connect instance as middleware
     app.use(vite.middlewares)
   }
@@ -44,12 +44,12 @@ async function createServer(
     )
   }
 
-  app.use('*', async (req, res) => {
+  app.use(async (req, res) => {
     try {
       const url = req.originalUrl
 
       let template, render
-      if (!isProd) {
+      if (vite) {
         // always read fresh template in dev
         template = fs.readFileSync(resolve('index.html'), 'utf-8')
         template = await vite.transformIndexHtml(url, template)
@@ -57,8 +57,7 @@ async function createServer(
       }
       else {
         template = indexProd
-        // @ts-expect-error dist file
-        render = await import('./dist/server/entry-server.js').then(i => i.render)
+        render = await importServerEntry().then(i => i.render)
       }
 
       const [appHtml, preloadLinks] = await render(url, manifest)
@@ -70,21 +69,18 @@ async function createServer(
       res.status(200).set({ 'Content-Type': 'text/html' }).end(html)
     }
     catch (e: any) {
-      vite.ssrFixStacktrace(e)
-      // eslint-disable-next-line no-console
+      vite?.ssrFixStacktrace(e)
       console.log(e.stack)
       res.status(500).end(e.stack)
     }
   })
 
-  // @ts-expect-error used before assign
   return { app, vite }
 }
 
 if (!isTest) {
   createServer().then(({ app }) =>
     app.listen(3000, () => {
-      // eslint-disable-next-line no-console
       console.log('🚀  Server listening on http://localhost:3000')
     }),
   )

@@ -5,8 +5,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import fg from 'fast-glob'
+import { importServerEntry, loadSsrManifest } from './dist-modules'
 
-const toAbsolute = (p: string) => path.resolve(__dirname, p)
+const toAbsolute = (p: string) => path.resolve(import.meta.dirname, p)
 function ensureDirExist(filePath: string) {
   const dirname = path.dirname(filePath)
   if (fs.existsSync(dirname))
@@ -23,12 +24,10 @@ export async function build() {
   //     middlewareMode: true,
   //   },
   // }))
-  // @ts-expect-error dist file
-  const manifest = await import('./dist/static/ssr-manifest.json')
+  const manifest = loadSsrManifest(toAbsolute('dist/static/.vite/ssr-manifest.json'))
   const template = fs.readFileSync(toAbsolute('dist/static/index.html'), 'utf-8')
 
-  // @ts-expect-error dist file
-  const { render } = await import('./dist/server/entry-server.js')
+  const { render } = await importServerEntry()
 
   // determine routes to pre-render from src/pages
   const files = await fg('**/*.{vue,md}', {
@@ -45,7 +44,6 @@ export async function build() {
         : `/${name}`
     })
 
-  // eslint-disable-next-line no-console
   console.log(routesToPrerender)
 
   // pre-render each route...
@@ -63,14 +61,13 @@ export async function build() {
       : url}.html`
     ensureDirExist(filePath)
     fs.writeFileSync(toAbsolute(filePath), html)
-    // eslint-disable-next-line no-console
     console.log('pre-rendered:', filePath)
   }
 
   // close vite dev server
   // await vite.close()
   // done, delete ssr manifest
-  fs.unlinkSync(toAbsolute('dist/static/ssr-manifest.json'))
+  fs.unlinkSync(toAbsolute('dist/static/.vite/ssr-manifest.json'))
 }
 
 build()
