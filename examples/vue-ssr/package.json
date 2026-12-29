@@ -21,7 +21,6 @@
     "@types/serve-static": "^2.2.0",
     "@vitejs/plugin-vue": "^6.0.9",
     "@vue/compiler-sfc": "^3.5.43",
-    "@vue/server-renderer": "^3.5.43",
     "compression": "^1.8.2",
     "esno": "^4.8.0",
     "express": "^5.2.1",
