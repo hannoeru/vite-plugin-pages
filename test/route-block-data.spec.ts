@@ -42,6 +42,16 @@ describe('route block data', () => {
 
     expect(await ctx.handleFileChange('update', page)).toBe(false)
   })
+
+  it('keeps a rawRoute field that the route block defines', async () => {
+    const { ctx, page } = await createContext()
+    writeFileSync(page, '<template><div /></template>\n<route>\n{ rawRoute: "custom" }\n</route>\n')
+    await ctx.handleFileChange('update', page)
+
+    expect(await ctx.options.resolver.getComputedRoutes(ctx)).toEqual([
+      expect.objectContaining({ path: '/about', rawRoute: 'custom' }),
+    ])
+  })
 })
 
 async function resolveProjectRoutes(files: Record<string, string>) {
