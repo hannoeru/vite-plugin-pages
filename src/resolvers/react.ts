@@ -3,13 +3,15 @@ import type { Optional, PageResolver, ResolvedOptions } from '../types'
 
 import { generateClientCode } from '../stringify'
 import {
-  buildReactRemixRoutePath,
-  buildReactRoutePath,
-  countSlash,
   isEmptyRoutePath,
   liftDirectoryRoutes,
-  normalizeCase,
 } from '../utils'
+import {
+  buildDirectoryRoutePath,
+  buildDirectoryRouteTree,
+  getSortedPageRoutes,
+  prepareRouteTree,
+} from './tree'
 
 export interface ReactRouteBase {
   caseSensitive?: boolean
@@ -27,94 +29,37 @@ export interface ReactRoute extends Omit<Optional<ReactRouteBase, 'rawRoute' | '
 function prepareRoutes(
   routes: ReactRoute[],
   options: ResolvedOptions,
-  parent?: ReactRoute,
 ) {
-  for (const route of routes) {
-    const pathless = !route.path
-    if (parent)
-      route.path = route.path?.replace(/^\//, '')
+  return prepareRouteTree(routes, options.extendRoute, {
+    beforeChildren(route) {
+      const pathless = !route.path
+      if (!route.children)
+        return
 
-    if (route.children) {
       const catchAll = route.children.find(child => child.path === '*')
       if (!pathless && catchAll && !route.children.some(child => isEmptyRoutePath(child.path)))
         route.children.push({ caseSensitive: catchAll.caseSensitive, path: '', element: catchAll.element })
-      route.children = prepareRoutes(route.children, options, route)
-    }
-
-    delete route.rawRoute
-
-    Object.assign(route, options.extendRoute?.(route, parent) || {})
-  }
-
-  return routes
+    },
+  })
 }
 
 async function computeReactRoutes(ctx: PageContext): Promise<ReactRoute[]> {
   const { routeStyle, caseSensitive } = ctx.options
-  const nuxtStyle = routeStyle === 'nuxt'
-
-  const pageRoutes = [
-    ...ctx.pageRouteMap.values(),
-  ]
-    // sort routes for HMR
-    .sort((a, b) => countSlash(a.route) - countSlash(b.route))
-
-  const routes: ReactRouteBase[] = []
-
-  pageRoutes.forEach((page) => {
-    const pathNodes = page.route.split('/')
-    const element = ctx.getImportPath(page.path)
-    let parentRoutes = routes
-
-    for (let i = 0; i < pathNodes.length; i++) {
-      const node = pathNodes[i]
-
-      const route: ReactRouteBase = {
-        caseSensitive,
-        path: '',
-        rawRoute: pathNodes.slice(0, i + 1).join('/'),
-      }
-
-      if (i === pathNodes.length - 1)
-        route.element = element
-
-      const isIndexRoute = normalizeCase(node, caseSensitive) === 'index'
-
-      if (!route.path && isIndexRoute) {
-        route.path = '/'
-      }
-      else if (!isIndexRoute) {
-        if (routeStyle === 'remix')
-          route.path = buildReactRemixRoutePath(node, caseSensitive)
-        else
-          route.path = buildReactRoutePath(node, caseSensitive, nuxtStyle)
-      }
-
-      // Check parent exits
-      const parent = parentRoutes.find((parent) => {
-        return pathNodes.slice(0, i).join('/') === parent.rawRoute
-      })
-
-      if (parent) {
-        // Make sure children exits in parent
-        parent.children = parent.children || []
-        // Append to parent's children
-        parentRoutes = parent.children
-      }
-
-      const exits = parentRoutes.some((parent) => {
-        return pathNodes.slice(0, i + 1).join('/') === parent.rawRoute
-      })
-      if (!exits)
-        parentRoutes.push(route)
+  const routes = buildDirectoryRouteTree(getSortedPageRoutes(ctx), ({ page, rawRoute, isLeaf, node }) => {
+    const route: ReactRouteBase = {
+      caseSensitive,
+      path: buildDirectoryRoutePath(node, routeStyle, caseSensitive),
+      rawRoute,
     }
+
+    if (isLeaf)
+      route.element = ctx.getImportPath(page.path)
+
+    return route
   })
 
-  // sort by dynamic routes
   let finalRoutes = prepareRoutes(liftDirectoryRoutes(routes), ctx.options)
-
   finalRoutes = (await ctx.options.onRoutesGenerated?.(finalRoutes)) || finalRoutes
-
   return finalRoutes
 }
 
