@@ -5,13 +5,17 @@ import { isDeepEqual } from '@antfu/utils'
 import { getRouteBlock } from '../customBlock'
 import { generateClientCode } from '../stringify'
 import {
-  countSlash,
-  isCatchAllRoute,
-  isDynamicRoute,
   isEmptyRoutePath,
   normalizeCase,
-  normalizeName,
 } from '../utils'
+import {
+  appendVueRouteName,
+  childRoutes,
+  findRawRoute,
+  getSortedPageRoutes,
+  inspectVuePathNode,
+  prepareRouteTree,
+} from './tree'
 
 export interface VueRouteBase {
   name: string
@@ -33,35 +37,28 @@ const catchAllChildPathRE = /^\/:[^/]+\(\.\*\)\*$/
 function prepareRoutes(
   ctx: PageContext,
   routes: VueRoute[],
-  parent?: VueRoute,
 ) {
-  for (const route of routes) {
-    if (parent)
-      route.path = route.path?.replace(/^\//, '')
+  return prepareRouteTree(routes, ctx.options.extendRoute, {
+    beforeChildren(route) {
+      if (!route.children)
+        return
 
-    if (route.children) {
-      const catchAll = route.children.find(child => catchAllChildPathRE.test(child.path))
+      const catchAll = route.children.find(child => catchAllChildPathRE.test(child.path || ''))
       if (catchAll && !route.children.some(child => isEmptyRoutePath(child.path)))
         catchAll.alias = ''
-      route.children = prepareRoutes(ctx, route.children, route)
-    }
+    },
+    afterChildren(route) {
+      if (route.children?.find(c => c.name === route.name))
+        delete route.name
 
-    if (route.children?.find(c => c.name === route.name))
-      delete route.name
+      route.props = true
 
-    route.props = true
-
-    delete route.rawRoute
-
-    if (route.customBlock) {
-      Object.assign(route, structuredClone(route.customBlock))
-      delete route.customBlock
-    }
-
-    Object.assign(route, ctx.options.extendRoute?.(route, parent) || {})
-  }
-
-  return routes
+      if (route.customBlock) {
+        Object.assign(route, structuredClone(route.customBlock))
+        delete route.customBlock
+      }
+    },
+  })
 }
 
 function assertUniqueRouteNames(routes: VueRoute[], pageFiles: Map<VueRoute, string>, seen = new Map<string, VueRoute>()) {
@@ -80,19 +77,13 @@ function assertUniqueRouteNames(routes: VueRoute[], pageFiles: Map<VueRoute, str
 async function computeVueRoutes(ctx: PageContext, customBlockMap: Map<string, CustomBlock>): Promise<VueRoute[]> {
   const { routeStyle, caseSensitive, routeNameSeparator } = ctx.options
 
-  const pageRoutes = [
-    ...ctx.pageRouteMap.values(),
-  ]
-    // sort routes for HMR
-    .sort((a, b) => countSlash(a.route) - countSlash(b.route))
+  const pageRoutes = getSortedPageRoutes(ctx)
 
   const routes: VueRouteBase[] = []
   const pageFiles = new Map<VueRoute, string>()
 
   pageRoutes.forEach((page) => {
     const pathNodes = page.route.split('/')
-
-    // add leading slash to component path if not already there
     const component = ctx.getImportPath(page.path)
     const customBlock = customBlockMap.get(page.path)
 
@@ -110,13 +101,14 @@ async function computeVueRoutes(ctx: PageContext, customBlockMap: Map<string, Cu
 
     for (let i = 0; i < pathNodes.length; i++) {
       const node = pathNodes[i]
-      const nuxtStyle = routeStyle === 'nuxt'
-      const isDynamic = isDynamicRoute(node, nuxtStyle)
-      const isCatchAll = isCatchAllRoute(node, nuxtStyle)
-      const normalizedName = normalizeName(node, isDynamic, nuxtStyle)
-      const normalizedPath = normalizeCase(normalizedName, caseSensitive)
-      const isIndex = !isDynamic && normalizedPath === 'index'
-      const nameNode = isIndex ? 'index' : normalizedName
+      const {
+        nuxtStyle,
+        isDynamic,
+        isCatchAll,
+        normalizedName,
+        normalizedPath,
+        isIndex,
+      } = inspectVuePathNode(node, routeStyle, caseSensitive)
 
       if (isDynamic) {
         dynamicRoute = true
@@ -124,26 +116,19 @@ async function computeVueRoutes(ctx: PageContext, customBlockMap: Map<string, Cu
           throw new Error(`[vite-plugin-pages] Invalid route parameter name "${normalizedName}" in "${page.path}". A parameter name can contain only letters, digits, and underscores.`)
       }
 
-      if (!route.name) {
-        route.name = isDynamic && normalizedName === 'index'
-          ? `${routeNameSeparator}index`
-          : nameNode
-      }
-      else if (!isIndex || i < pathNodes.length - 1) {
-        route.name += `${routeNameSeparator}${nameNode}`
-      }
-
-      // Check parent exits
-      const parent = parentRoutes.find((parent) => {
-        return pathNodes.slice(0, i + 1).join('/') === parent.rawRoute
+      route.name = appendVueRouteName(route.name, {
+        index: i,
+        pathNodes,
+        isDynamic,
+        normalizedName,
+        isIndex,
+        routeNameSeparator,
       })
 
+      const parent = findRawRoute(parentRoutes, pathNodes.slice(0, i + 1).join('/'))
+
       if (parent) {
-        // Make sure children exist in parent
-        parent.children = parent.children || []
-        // Append to parent's children
-        parentRoutes = parent.children
-        // Reset path
+        parentRoutes = childRoutes(parent)
         route.path = ''
       }
       else if (isIndex) {
@@ -157,7 +142,6 @@ async function computeVueRoutes(ctx: PageContext, customBlockMap: Map<string, Cu
             route.path += '(.*)*'
           }
           else if (nuxtStyle && i === pathNodes.length - 1) {
-            // we need to search if the folder provide `index.vue`
             const indexRoute = normalizeCase([
               ...pathNodes.slice(0, i),
               'index',
@@ -173,7 +157,6 @@ async function computeVueRoutes(ctx: PageContext, customBlockMap: Map<string, Cu
       }
     }
 
-    // put dynamic routes at the end
     if (dynamicRoute)
       parentRoutes.push(route)
     else
