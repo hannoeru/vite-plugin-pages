@@ -1,10 +1,10 @@
 import type { ViteDevServer } from 'vite'
-import type { EntryServerModule, SsrManifestModule } from './dist-modules'
+import type { EntryServerModule } from './dist-modules'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import express from 'express'
-import { importDistModule } from './dist-modules'
+import { importDistModule, loadSsrManifest } from './dist-modules'
 
 const isTest = process.env.NODE_ENV === 'test' || !!process.env.VITE_TEST_BUILD
 
@@ -19,7 +19,7 @@ async function createServer(
     : ''
 
   const manifest = isProd
-    ? await importDistModule<SsrManifestModule>('./dist/client/ssr-manifest.json')
+    ? loadSsrManifest(resolve('dist/client/ssr-manifest.json'))
     : {}
 
   const app = express()
